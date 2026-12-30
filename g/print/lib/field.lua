@@ -95,7 +95,7 @@ function Field:encode()
     b = b,
   })
   header = string.pack('<s4', header)
-  local data
+  local data = {}
   if b == 1 then
     for i = 1, self.sx*self.sy*self.sz do
       local v = self.f[i]
@@ -149,26 +149,26 @@ function Field.decode(s, pos)
   for i = 1, res.sx*res.sy*res.sz do
     local v
     if b == 1 then
-      v = u:byte(pos)
+      v = s:byte(pos)
       if v == 0xfe then v = -1 end
     elseif b == 2 then
-      v = u:byte(pos) + 0x100 * u:byte(pos+1)
+      v = s:byte(pos) + 0x100 * s:byte(pos+1)
       if v == 0xfffe then v = -1 end
     elseif b == 4 then
-      v = u:byte(pos) + 0x100 * u:byte(pos+1) + 0x10000 * u:byte(pos+2) + 0x1000000 * u:byte(pos+3)
+      v = s:byte(pos) + 0x100 * s:byte(pos+1) + 0x10000 * s:byte(pos+2) + 0x1000000 * s:byte(pos+3)
       if v == 0xfffffffe then v = -1 end
     else
       error('must not happen')
     end
-    field[i] = val
+    res.field[i] = v
     pos = pos + b
   end
   return res, pos
 end
 
 local function doCloneBlockNames(src)
-  checkArg(1, arc, 'table')
-  res = {}
+  checkArg(1, src, 'table')
+  local res = {}
   for k, v in pairs(src) do res[k] = v end
   return res
 end
