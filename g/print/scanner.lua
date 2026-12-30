@@ -28,4 +28,4 @@ run.main(function(...)
   end)
   f:close()
   if not ok then error('writing to "' .. options.out .. '": ' .. err) end
-end)
+end, ...)
