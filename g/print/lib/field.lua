@@ -100,23 +100,23 @@ function Field:encode()
     for i = 1, self.sx*self.sy*self.sz do
       local v = self.f[i]
       if v == -1 then v = 0xfe end
-      data[#data] = v
+      data[#data+1] = v
     end
   elseif b == 2 then
     for i = 1, self.sx*self.sy*self.sz do
       local v = self.f[i]
       if v == -1 then v = 0xfffe end
-      data[#data] = v % 0x100
-      data[#data] = v // 0x100
+      data[#data+1] = v % 0x100
+      data[#data+1] = v // 0x100
     end
   elseif b == 4 then
     for i = 1, self.sx*self.sy*self.sz do
       local v = self.f[i]
       if v == -1 then v = 0xfffffffe end
-      data[#data] = v % 0x100
-      data[#data] = (v // 0x100) % 0x100
-      data[#data] = (v // 0x10000) % 0x100
-      data[#data] = v // 0x1000000
+      data[#data+1] = v % 0x100
+      data[#data+1] = (v // 0x100) % 0x100
+      data[#data+1] = (v // 0x10000) % 0x100
+      data[#data+1] = v // 0x1000000
     end
   else
     error('must not happen')
