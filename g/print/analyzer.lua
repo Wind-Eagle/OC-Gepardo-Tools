@@ -7,27 +7,19 @@ local serialization = require('serialization')
 local computer = require('computer')
 local Field = require('g.print.lib.field')
 
-local function divCeil(a, b)
-  return (a + b - 1) // b
-end
-
-local function min(a, b)
-  if a < b then return a else return b end
-end
-
 local function chopField(f, chunkSz)
   checkArg(1, f, 'table')
   checkArg(2, chunkSz, 'number')
 
   local sx, sy, sz = f.sx, f.sy, f.sz
-  local cx, cy, cz = divCeil(sx, chunkSz), divCeil(sy, chunkSz), divCeil(sz, chunkSz)
+  local cx, cy, cz = mathx.divCeil(sx, chunkSz), mathx.divCeil(sy, chunkSz), mathx.divCeil(sz, chunkSz)
 
   local res = {}
   for ox = 1, cx do
     for oy = 1, cy do
       for oz = 1, cz do
         local dx, dy, dz = chunkSz*(ox-1), chunkSz*(oy-1), chunkSz*(oz-1)
-        local csx, csy, csz = min(chunkSz, sx-dx), min(chunkSz, sy-dy), min(chunkSz, sz-dz)
+        local csx, csy, csz = mathx.min(chunkSz, sx-dx), mathx.min(chunkSz, sy-dy), mathx.min(chunkSz, sz-dz)
         local cf = Field.new(csx, csy, csz)
         for x = 1, csx do
           for y = 1, csy do

@@ -1,5 +1,10 @@
 local Field = {}
 
+local mathx = require('g.core.mathx')
+local serialization = require('serialization')
+local string = require('string')
+local table = require('table')
+
 function Field.new(sx, sy, sz, field, blockNames)
   checkArg(1, sx, 'number', 'nil')
   if sx ~= nil then
@@ -67,22 +72,98 @@ function Field:getBlock(x, y, z)
   return self.blockNames[num]
 end
 
-do
-  local members = {'sx', 'sy', 'sz', 'field', 'blockNames'}
-
-  function Field:encode()
-    local data = {}
-    for _, m in ipairs(members) do data[m] = self[m] end
-    return serialization.serialize(data)
+function Field:encode()
+  local mx = 0
+  for i = 1, self.sx*self.sy*self.sz do
+    mx = mathx.max(mx, self.field[i])
   end
-
-  function Field.decode(s)
-    checkArg(1, s, 'string')
-    local data = serialization.unserialize(s)
-    local res = setmetatable({}, {__index = Field})
-    for _, m in ipairs(members) do res[m] = data[m] end
-    return res
+  local b
+  if mx <= 0xfe then
+    b = 1
+  elseif mx <= 0xfffe then
+    b = 2
+  elseif mx <= 0xfffffffe then
+    b = 4
+  else
+    error(string.format('field values greater than %d cannot be encoded', 0xfffffffe))
   end
+  local header = serialization.serialize({
+    x = self.sx,
+    y = self.sy,
+    z = self.sz,
+    bn = self.blockNames,
+    b = b,
+  })
+  header = string.pack('<s4', header)
+  local data
+  if b == 1 then
+    for i = 1, self.sx*self.sy*self.sz do
+      local v = self.f[i]
+      if v == -1 then v = 0xfe end
+      data[#data] = v
+    end
+  elseif b == 2 then
+    for i = 1, self.sx*self.sy*self.sz do
+      local v = self.f[i]
+      if v == -1 then v = 0xfffe end
+      data[#data] = v % 0x100
+      data[#data] = v // 0x100
+    end
+  elseif b == 4 then
+    for i = 1, self.sx*self.sy*self.sz do
+      local v = self.f[i]
+      if v == -1 then v = 0xfffffffe end
+      data[#data] = v % 0x100
+      data[#data] = (v // 0x100) % 0x100
+      data[#data] = (v // 0x10000) % 0x100
+      data[#data] = v // 0x1000000
+    end
+  else
+    error('must not happen')
+  end
+  return header .. string.char(table.unpack(data))
+end
+
+function Field.decode(s, pos)
+  checkArg(1, s, 'string')
+  checkArg(2, pos, 'number', 'nil')
+
+  if pos == nil then pos = 1 end
+  local header
+  header, pos = string.unpack('<s4', s, pos)
+  header = serialization.unserialize(header)
+  if type(header) ~= 'table' or
+     type(header.x) ~= 'number' or type(header.y) ~= 'number' or type(header.z) ~= 'number' or
+     type(header.b) ~= 'number' or type(header.bn) ~= 'table' or
+     (header.b ~= 1 and header.b ~= 2 and header.b ~= 4) then
+    error('bad field header')
+  end
+  local b = header.b
+  local res = setmetatable({
+    sx = header.x,
+    sy = header.y,
+    sz = header.z,
+    blockNames = header.bn,
+    field = {}
+  }, {__index = Field})
+  for i = 1, res.sx*res.sy*res.sz do
+    local v
+    if b == 1 then
+      v = u:byte(pos)
+      if v == 0xfe then v = -1 end
+    elseif b == 2 then
+      v = u:byte(pos) + 0x100 * u:byte(pos+1)
+      if v == 0xfffe then v = -1 end
+    elseif b == 4 then
+      v = u:byte(pos) + 0x100 * u:byte(pos+1) + 0x10000 * u:byte(pos+2) + 0x1000000 * u:byte(pos+3)
+      if v == 0xfffffffe then v = -1 end
+    else
+      error('must not happen')
+    end
+    field[i] = val
+    pos = pos + b
+  end
+  return res, pos
 end
 
 function Field:clone(opts)
