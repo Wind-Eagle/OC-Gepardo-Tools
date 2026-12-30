@@ -172,9 +172,3 @@ end
 
 local _
 _, _, _ = chopField, shapify, prepare
-local sx, sy, sz = ...
-sx, sy, sz = tonumber(sx), tonumber(sy), tonumber(sz)
-local res = scanner.scanMap(sx, sy, sz)
-local f = io.open('res.model', 'w')
-f:write(res:encode())
-f:close()
