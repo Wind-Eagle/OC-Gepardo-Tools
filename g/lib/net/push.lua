@@ -3,6 +3,7 @@ local push = {}
 local computer = require('computer')
 local event = require('event')
 local serialization = require('serialization')
+local debugx = require('g.core.debugx')
 local run = require('g.core.run')
 local addrs = require('g.lib.net.addrs')
 local Packet = require('g.lib.net.packet')
@@ -77,9 +78,7 @@ function push.serve(port, relay, fn)
         if packet.proto ~= proto.push then return end
         local data = serialization.unserialize(packet.data)
         fn(packet.src, data.method, data.data)
-      end, function(err)
-        return string.format('%s\n%s', err, debug.traceback())
-      end)
+      end, debugx.withTraceback)
       if not ok then
         print('error handling request: ' .. err)
       end

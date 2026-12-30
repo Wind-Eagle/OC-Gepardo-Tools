@@ -4,6 +4,7 @@ local reload = require('g.core.reload')
 reload.enable()
 
 local close = require('g.core.close')
+local debugx = require('g.core.debugx')
 local thread = require('thread')
 
 local function _thread(fn, backtrace, ...)
@@ -29,9 +30,7 @@ function run.main(fn, ...)
     local t = _thread(function()
       ok, err = xpcall(function()
         fn(table.unpack(args, 1, args.n))
-      end, function(err)
-        return string.format('%s\n%s', err, debug.traceback())
-      end)
+      end, debugx.withTraceback)
     end, false)
     close.defer(function()
       if t ~= nil then
@@ -41,7 +40,7 @@ function run.main(fn, ...)
     t:join()
     t = nil
     if not ok then
-      error(err)
+      print('FATAL ERROR!!!\n' .. err)
     end
   end)
 end

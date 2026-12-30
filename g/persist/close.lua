@@ -2,6 +2,7 @@ local close = {}
 
 local process = require('process')
 local string = require('string')
+local debugx = require('g.persist.debugx')
 
 local procs = {}
 local procCtr = 1
@@ -40,7 +41,7 @@ local function popScope(state, raiseErr)
   local hadErrs = false
   for _, obj in ipairs(last) do
     local ok, err = xpcall(function() obj:close() end, function(err)
-      return string.format('%s\n%s', err, debug.traceback())
+      return debugx.attachTraceback(err, debug.traceback())
     end)
     if not ok then
       print(string.format('error during cleanup: %s', err))
@@ -75,7 +76,7 @@ function close.scope(fn, backtrace)
   state[#state + 1] = {}
   local ok, err = xpcall(fn, function(err)
     if not backtrace then return err end
-    return string.format('%s\n%s', err, debug.traceback())
+    return debugx.attachTraceback(err, debug.traceback())
   end)
   popScope(state, ok)
   if not ok then

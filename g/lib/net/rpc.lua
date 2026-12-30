@@ -5,6 +5,7 @@ local event = require('event')
 local math = require('math')
 local serialization = require('serialization')
 local uuid = require('uuid')
+local debugx = require('g.core.debugx')
 local run = require('g.core.run')
 local addrs = require('g.lib.net.addrs')
 local Packet = require('g.lib.net.packet')
@@ -110,9 +111,7 @@ function rpc.serve(port, relay, fn)
         if err ~= nil then
           print('could not send response to addr ' .. packet.src .. ': ' .. err '!')
         end
-      end, function(err)
-        return string.format('%s\n%s', err, debug.traceback())
-      end)
+      end, debugx.withTraceback)
       if not ok then
         print('error handling request: ' .. err)
       end
