@@ -166,11 +166,18 @@ function Field.decode(s, pos)
   return res, pos
 end
 
+local function doCloneBlockNames(src)
+  checkArg(1, arc, 'table')
+  res = {}
+  for k, v in pairs(src) do res[k] = v end
+  return res
+end
+
 function Field:clone(opts)
   checkArg(1, opts, 'table', 'nil')
 
   if opts == nil then opts = {} end
-  local withBlockNames = opts.withBlockNames or false
+  local cloneBlockNames = opts.cloneBlockNames or false
 
   local res = setmetatable({
     sx = self.sx,
@@ -180,10 +187,74 @@ function Field:clone(opts)
     blockNames = self.blockNames,
   }, {__index = Field})
   for i = 1, #self.field do res.field[i] = self.field[i] end
-  if withBlockNames then
-    res.blockNames = {}
-    for k, v in pairs(self.blockNames) do res.blockNames[k] = v end
+  if cloneBlockNames then
+    res.blockNames = doCloneBlockNames(res.blockNames)
   end
+  return res
+end
+
+function Field:crop(px, py, pz, sx, sy, sz, opts)
+  checkArg(1, px, 'number')
+  checkArg(2, py, 'number')
+  checkArg(3, pz, 'number')
+  checkArg(4, sx, 'number')
+  checkArg(5, sy, 'number')
+  checkArg(6, sz, 'number')
+  checkArg(7, opts, 'table', 'nil')
+
+  if opts == nil then opts = {} end
+  local cloneBlockNames = opts.cloneBlockNames or false
+  local strict = opts.strict or false
+  local cutBounds = opts.cutBounds or false
+
+  if sx <= 0 or sy <= 0 or sz <= 0 then
+    if strict then
+      error('crop dimensions must be positive!')
+    end
+    sx, sy, sz = 0, 0, 0
+  end
+
+  local xl, xr = mathx.max(1, px), mathx.min(self.sx, px+sx-1)
+  local yl, yr = mathx.max(1, py), mathx.min(self.sy, py+sy-1)
+  local zl, zr = mathx.max(1, pz), mathx.min(self.sz, pz+sz-1)
+  if cutBounds then
+    px, py, pz = xl, yl, zl
+    sx, sy, sz = xr-xl+1, yr-yl+1, zr-zl+1
+    if sx <= 0 or sy <= 0 or sz <= 0 then
+      if strict then
+        error('crop selection is empty!')
+      end
+      sx, sy, sz = 0, 0, 0
+    end
+  elseif strict then
+    if xl ~= px or yl ~= py or zl ~= pz or
+       xr ~= px+sx-1 or yr ~= py+sy-1 or zr ~= pz+sz-1 then
+      error('part of the crop selection is out of bounds!')
+    end
+  end
+
+  local res = setmetatable({
+    sx = sx,
+    sy = sy,
+    sz = sz,
+    field = {},
+    blockNames = self.blockNames,
+  }, {__index = Field})
+  if cloneBlockNames then
+    res.blockNames = doCloneBlockNames(res.blockNames)
+  end
+  for i = 1, sx*sy*sz do res.field[i] = 0 end
+
+  if xl <= xr and yl <= yr and zl <= zr then
+    for x = xl, xr do
+      for y = yl, yr do
+        for z = zl, zr do
+          res:setNumFast(x-px+1, y-py+1, z-pz+1, self:getNumFast(x, y, z))
+        end
+      end
+    end
+  end
+
   return res
 end
 

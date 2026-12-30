@@ -18,16 +18,8 @@ local function chopField(f, chunkSz)
   for ox = 1, cx do
     for oy = 1, cy do
       for oz = 1, cz do
-        local dx, dy, dz = chunkSz*(ox-1), chunkSz*(oy-1), chunkSz*(oz-1)
-        local csx, csy, csz = mathx.min(chunkSz, sx-dx), mathx.min(chunkSz, sy-dy), mathx.min(chunkSz, sz-dz)
-        local cf = Field.new(csx, csy, csz)
-        for x = 1, csx do
-          for y = 1, csy do
-            for z = 1, csz do
-              cf:setNumFast(x, y, z, f:getNumFast(x+dx, y+dy, z+dz))
-            end
-          end
-        end
+        local px, py, pz = chunkSz*(ox-1)+1, chunkSz*(oy-1)+1, chunkSz*(oz-1)+1
+        local cf = f:crop(px, py, pz, chunkSz, chunkSz, chunkSz, {cutBounds = true, strict = true})
         res[#res+1] = {
           x = ox,
           y = oy,
@@ -518,7 +510,7 @@ local function shapify(f, textures, tints, opts)
     error(string.format('field too large [x = %d, y = %d, z = %d, bound = %d]', f.sx, f.sy, f.sz, 16 // scale))
   end
 
-  f = f:clone({withBlockNames = false})
+  f = f:clone({cloneBlockNames = false})
 
   local function nearEdge(x, y, z)
     return 1 == x or x == f.sx or 1 == y or y == f.sy or 1 == z or z == f.sz
