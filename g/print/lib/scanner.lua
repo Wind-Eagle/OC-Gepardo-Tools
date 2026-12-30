@@ -1,0 +1,391 @@
+local scanner = {}
+
+local canon = require('g.core.canon')
+local component = require('component')
+local computer = require('computer')
+local Field = require('g.print.lib.field')
+local os = require('os')
+local math = require('math')
+local robot = require('robot')
+local sides = require('sides')
+local string = require('string')
+local times = require('g.core.times')
+
+local geolyzer = component.geolyzer
+
+function scanner.scanMap(sx, sy, sz, opts)
+  checkArg(1, sx, 'number')
+  checkArg(2, sy, 'number')
+  checkArg(3, sz, 'number')
+  checkArg(4, opts, 'table', 'nil')
+
+  if opts == nil then opts = {} end
+  local progressFreq = opts.progressFreq or 50
+  local peaceful = opts.peaceful or false
+  local maxMoveTries = opts.maxMoveTries or 5
+  local moveWaitTime = opts.moveWaitTime or 1.0
+  local attackBatch = opts.attackBatch or 3
+  local attackWaitTime = opts.attackWaitTime or 0.1
+
+  local dx = { 1,  0, -1,  0,  0,  0}
+  local dy = { 0,  0,  0,  0,  1, -1}
+  local dz = { 0,  1,  0, -1,  0,  0}
+
+  local cx, cy, cz, crot = 1, 1, 1, 0
+
+  local function inside(x, y, z)
+    return 1 <= x and x <= sx and 1 <= y and y <= sy and 1 <= z and z <= sz
+  end
+
+  local function dir2side(dir)
+    if dir == 5 then return sides.top end
+    if dir == 6 then return sides.bottom end
+    if dir - 1 == crot then return sides.front end
+    if dir - 1 == (crot + 1) % 4 then return sides.right end
+    if dir - 1 == (crot + 2) % 4 then return sides.back end
+    if dir - 1 == (crot + 3) % 4 then return sides.left end
+    error(string.format('bad dir %d', dir))
+  end
+
+  local function rotateTo(dir)
+    local ok, err
+    if dir - 1 == crot then
+      ok, err = true, nil
+    elseif dir - 1 == (crot + 1) % 4 then
+      ok, err = robot.turnRight()
+    elseif dir - 1 == (crot + 2) % 4 then
+      ok, err = robot.turnAround()
+    elseif dir - 1 == (crot + 3) % 4 then
+      ok, err = robot.turnLeft()
+    else
+      error(string.format('bad dir %d', dir))
+    end
+    if ok then crot = dir - 1 end
+    return ok, err
+  end
+
+  local function rawMove(dir)
+    local nx, ny, nz = cx + dx[dir], cy + dy[dir], cz + dz[dir]
+    if not inside(nx, ny, nz) then
+      error(string.format('cannot move out of bounds [cx = %d, cy = %d, cz = %d, dir = %d]',
+                          cx, cy, cz, dir))
+    end
+    local ok, err
+    if dir == 5 then
+      ok, err = robot.up()
+    elseif dir == 6 then
+      ok, err = robot.down()
+    elseif dir - 1 == crot then
+      ok, err = robot.forward()
+    elseif dir - 1 == (crot + 2) % 4 then
+      ok, err = robot.back()
+    else
+      if dir - 1 == (crot + 1) % 4 then
+        ok, err = robot.turnRight()
+      elseif dir - 1 == (crot + 3) % 4 then
+        ok, err = robot.turnLeft()
+      else
+        error(string.format('bad dir %d', dir))
+      end
+      if not ok then return nil, err end
+      crot = dir - 1
+      ok, err = robot.forward()
+    end
+    if not ok then return nil, err end
+    cx, cy, cz = nx, ny, nz
+    return true
+  end
+
+  local function attack(dir)
+    for _ = 1, attackBatch do
+      if dir == 5 then
+        robot.swingUp()
+      elseif dir == 6 then
+        robot.swingDown()
+      else
+        if not rotateTo(dir) then break end
+        robot.swing(sides.front)
+      end
+      os.sleep(attackWaitTime)
+    end
+  end
+
+  local function move(dir)
+    local ok, err
+    local tries = maxMoveTries
+    while tries ~= 0 do
+      ok, err = rawMove(dir)
+      if ok then return true end
+      if err == 'solid' then return ok, err end
+      if err == 'entity' and not peaceful then
+        attack(dir)
+      else
+        tries = tries - 1
+        os.sleep(moveWaitTime)
+      end
+    end
+    error(string.format('cannot move [cx = %d, cy = %d, cz = %d, crot = %d, dir = %d]: %s',
+                        cx, cy, cz, crot, dir, err))
+  end
+
+  local blockDict, blockDictSz, blockRdict = {}, 0, {}
+  blockRdict[0] = {name = 'minecraft:air', props = {}}
+
+  local function decode(block)
+    if block.name == 'minecraft:air' then return 0 end
+    local data = {name = block.name, props = block.properties}
+    local cd = canon.canon(data)
+    local val = blockDict[cd]
+    if val ~= nil then return val.num end
+    blockDictSz = blockDictSz + 1
+    val = {num = blockDictSz, data = data}
+    blockDict[cd] = val
+    blockRdict[blockDictSz] = data
+    return val.num
+  end
+
+  local function analyze(dir)
+    local s = dir2side(dir)
+    return decode(geolyzer.analyze(s))
+  end
+
+  local rawField = {}
+  local scanned, maxTotal = 0, sx*sy*sz
+  local distBase, maxDist = -2, 0
+  for i = 1, sx*sy*sz do
+    rawField[i] = -1
+  end
+
+  local start = computer.uptime()
+  local function elapsed() return computer.uptime() - start end
+
+  local function speedStr(e)
+    if e <= 0 then return '?/s' end
+    return string.format('%.2f/s', scanned/e)
+  end
+
+  local function onScan()
+    scanned = scanned + 1
+    if progressFreq > 0 and scanned > 0 and scanned % progressFreq == 0 then
+      local e = elapsed()
+      print(string.format('blocks = %d/%d (%.2f%%), time = %s/%s (%s)',
+                          scanned, maxTotal, scanned/maxTotal*100,
+                          times.fmtDuration(e), times.fmtDuration(e/scanned*maxTotal), speedStr(e)))
+    end
+  end
+
+  local function rawIdx(x, y, z)
+    return 1 + (z-1) + (y-1)*sz + (x-1)*sz*sy
+  end
+
+  local function get(x, y, z)
+    local val = rawField[rawIdx(x, y, z)]
+    if val >= -1 then return val end
+    return 0
+  end
+
+  local function dist(x, y, z)
+    local val = rawField[rawIdx(x, y, z)]
+    if val > distBase then return math.huge end
+    return distBase - val
+  end
+
+  local function setDist(x, y, z, d)
+    if d < 0 then error(string.format('negative dist: %d', d)) end
+    if d > maxDist then maxDist = d end
+    local idx = rawIdx(x, y, z)
+    local val = rawField[idx]
+    if val > 0 or val == -1 then
+      error(string.format('can set dist only on empty cells, got %d [x = %d, y = %d, z = %d, d = %d]',
+                          val, x, y, z, d))
+    end
+    rawField[idx] = distBase - d
+  end
+
+  local function resetDists()
+    distBase = distBase - maxDist - 1
+    maxDist = 0
+  end
+
+  local function accept(x, y, z)
+    if x == nil then
+      x, y, z = cx, cy, cz
+    end
+    local idx = rawIdx(x, y, z)
+    local val = rawField[idx]
+    if val == 0 or val < -1 then return end
+    if val > 0 then
+      error(string.format('cannot accept since a block is already recorded ' ..
+                          '[x = %d, y = %d, z = %d, id = %d, block = %s]',
+                          x, y, z, val, canon.canon(blockRdict[val])))
+    end
+    rawField[idx] = 0
+    onScan()
+  end
+
+  local function discover(dir)
+    local nx, ny, nz = cx + dx[dir], cy + dy[dir], cz + dz[dir]
+    if not inside(nx, ny, nz) then
+      error(string.format('cannot discover outside bounds [cx = %d, cy = %d, cz = %d, dir = %d]',
+                          cx, cy, cz, dir))
+    end
+    local idx = rawIdx(nx, ny, nz)
+    local oval = rawField[idx]
+    if oval < -1 then oval = 0 end
+    local nval = analyze(dir)
+    if oval == nval then return end
+    if oval ~= -1 then
+      error(string.format('already a different discovered block on the same place ' ..
+                          '[nx = %d, ny = %d, oid = %d, nid = %d, oblock = %s, nblock = %s]',
+                          nx, ny, oval, nval, canon.canon(blockRdict[oval]), canon.canon(blockRdict[nval])))
+    end
+    rawField[idx] = nval
+    onScan()
+  end
+
+  local function lookAround()
+    for dir = 1, 6 do
+      local nx, ny, nz = cx + dx[dir], cy + dy[dir], cz + dz[dir]
+      if inside(nx, ny, nz) and get(nx, ny, nz) == -1 then
+        for _ = 1, 3 do
+          local found, reason = geolyzer.detect(dir2side(dir))
+          local stop = true
+          if not found then
+            accept(nx, ny, nz)
+          elseif reason == 'solid' then
+            discover(dir)
+          elseif reason == 'entity' and not peaceful then
+            attack(dir)
+            stop = false
+          end
+          if stop then break end
+        end
+      end
+    end
+  end
+
+  local function seek(tx, ty, tz)
+    local q, qb, qe = {}, 1, 0
+    resetDists()
+    setDist(cx, cy, cz, 0)
+    qe = qe + 1
+    q[qe] = {cx, cy, cz}
+    local found, dd = false, nil
+    while not found do
+      if qb > qe then return false end
+      local x, y, z = table.unpack(q[qb])
+      q[qb] = nil
+      qb = qb + 1
+      local d = dist(x, y, z)
+      if x == tx and y == ty and z == tz then
+        dd = d
+        break
+      end
+      for dir = 1, 6 do
+        local nx, ny, nz = x + dx[dir], y + dy[dir], z + dz[dir]
+        if inside(nx, ny, nz) and dist(nx, ny, nz) == math.huge then
+          local val = get(nx, ny, nz)
+          if tx == nil and val == -1 then
+            tx, ty, tz, dd, found = nx, ny, nz, d+1, true
+            break
+          elseif val == 0 then
+            setDist(nx, ny, nz, d+1)
+            qe = qe + 1
+            q[qe] = {nx, ny, nz}
+          end
+        end
+        if found then break end
+      end
+    end
+    local res = {}
+    for i = 1, dd do res[i] = -1 end
+    while dd ~= 0 do
+      local ok = false
+      for dir = 1, 6 do
+        local px, py, pz = tx - dx[dir], ty - dy[dir], tz - dz[dir]
+        if inside(px, py, pz) and dist(px, py, pz) == dd-1 then
+          ok = true
+          res[dd] = dir
+          dd = dd-1
+          tx, ty, tz = px, py, pz
+          break
+        end
+      end
+      if not ok then
+        error(string.format('bug: unable to reverse track ' ..
+                            '[cx = %d, cy = %d, cz = %d, tx = %d, ty = %d, tz = %d, dd = %d]',
+                            cx, cy, cz, tx, ty, tz, dd))
+      end
+    end
+    if cx ~= tx or cy ~= ty or cz ~= tz then
+      error(string.format('bug: reverse path has not taken us to start ' ..
+                          '[cx = %d, cy = %d, cz = %d, tx = %d, ty = %d, tz = %d]',
+                          cx, cy, cz, tx, ty, tz))
+    end
+    return true, res
+  end
+
+  -- mark the current block as air
+  accept()
+  lookAround()
+
+  -- seek reachable blocks not reached yet, one by one
+  while true do
+    local found, way = seek()
+    if not found then break end
+    if #way == 0 then
+      error(string.format('bug: way is empty! [cx = %d, cy = %d, cz = %d]', cx, cy, cz))
+    end
+    for i = 1, #way-1 do
+      local dir = way[i]
+      local ok, err = move(dir)
+      if not ok then
+        error(string.format('cannot move to target [cx = %d, cy = %d, cz = %d, dir = %d]: %s', cx, cy, cz, dir, err))
+      end
+      lookAround()
+    end
+    local dir = way[#way]
+    local nx, ny, nz = cx + dx[dir], cy + dy[dir], cz + dz[dir]
+    if get(nx, ny, nz) == -1 then
+      local ok, err = move(dir)
+      if not ok and err ~= 'solid' then
+        error(string.format('cannot move to target [cx = %d, cy = %d, cz = %d, dir = %d]: %s', cx, cy, cz, dir, err))
+      end
+      if ok then
+        accept()
+        lookAround()
+      else
+        discover(dir)
+      end
+    end
+  end
+
+  -- return back
+  local found, way = seek(1, 1, 1)
+  if not found then
+    error(string.format('cannot find way back home! [cx = %d, cy = %d, cz = %d]', cx, cy, cz))
+  end
+  for _, dir in ipairs(way) do
+    local ok, err = move(dir)
+    if not ok then
+      error(string.format('cannot move back [cx = %d, cy = %d, cz = %d, dir = %d]: %s', cx, cy, cz, dir, err))
+    end
+  end
+  local ok, err = rotateTo(1)
+  if not ok then error('unspin: ' .. err) end
+
+  if progressFreq >= 0 then
+    local e = elapsed()
+    print(string.format('blocks = %d/%d (%.2f%%), time = %s (%s)',
+                        scanned, maxTotal, scanned/maxTotal*100, times.fmtDuration(e), speedStr(e)))
+  end
+
+  -- mold the final result
+  for i = 1, sx*sy*sz do
+    if rawField[i] < -1 then rawField[i] = 0 end
+  end
+  blockRdict[0] = nil
+  return Field.new(sx, sy, sz, rawField, blockRdict)
+end
+
+return scanner
