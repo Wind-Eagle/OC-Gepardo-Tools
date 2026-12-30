@@ -1,7 +1,6 @@
 local run = require('g.core.run')
 
 run.main(function(...)
-  local close = require('g.core.close')
   local scanner = require('g.print.lib.scanner')
   local shell = require('shell')
 

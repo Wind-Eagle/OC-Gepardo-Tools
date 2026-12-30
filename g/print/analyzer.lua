@@ -1,7 +1,6 @@
 local string = require('string')
 local math = require('math')
 local mathx = require('g.core.mathx')
-local scanner = require('g.print.lib.scanner')
 
 local function chopField(f, chunkSz)
   checkArg(1, f, 'table')
