@@ -5,6 +5,8 @@ local string = require('string')
 local math = require('math')
 local serialization = require('serialization')
 local computer = require('computer')
+local times = require('g.core.times')
+local canon = require('g.core.canon')
 local Field = require('g.print.lib.field')
 
 local function chopField(f, chunkSz)
@@ -30,40 +32,6 @@ local function chopField(f, chunkSz)
     end
   end
   return res
-end
-
-local function canon(v)
-  if type(v) == 'string' then return v:gsub("'", "''") end
-  if type(v) ~= 'table' then return tostring(v) end
-  local ks = {}
-  for k in pairs(v) do ks[#ks+1] = k end
-  table.sort(ks, function(a, b)
-    return tostring(a) < tostring(b)
-  end)
-  local cs = {}
-  for _, k in ipairs(ks) do
-    cs[#cs+1] = canon(k) .. "=" .. canon(v[k])
-  end
-  return "{" .. table.concat(cs, ",") .. "}"
-end
-
-local function niceTime(t)
-  local p = ''
-  if t < 0 then
-    p = '-'
-    t = -t
-  end
-  if t < 1.0 then
-    return p..string.format('%.3fs', t)
-  elseif t < 10.0 then
-    return p..string.format('%.2fs', t)
-  elseif t < 60.0 then
-    return p..string.format('%.1fs', t)
-  elseif t < 3600.0 then
-    return p..string.format('%dm%.0fs', t // 60, t % 60)
-  else
-    return p..string.format('%dh%dm%.0fs', t // 3600, (t // 60) % 60, t % 60)
-  end
 end
 
 local function scanMap(sx, sy, sz, opts)
@@ -190,7 +158,7 @@ local function scanMap(sx, sy, sz, opts)
   local function decode(block)
     if block.name == 'minecraft:air' then return 0 end
     local data = {name = block.name, props = block.properties}
-    local cd = canon(data)
+    local cd = canon.canon(data)
     local val = blockDict[cd]
     if val ~= nil then return val.num end
     blockDictSz = blockDictSz + 1
@@ -226,7 +194,7 @@ local function scanMap(sx, sy, sz, opts)
       local e = elapsed()
       print(string.format('blocks = %d/%d (%.2f%%), time = %s/%s (%s)',
                           scanned, maxTotal, scanned/maxTotal*100,
-                          niceTime(e), niceTime(e/scanned*maxTotal), speedStr(e)))
+                          times.fmtDuration(e), times.fmtDuration(e/scanned*maxTotal), speedStr(e)))
     end
   end
 
@@ -273,7 +241,7 @@ local function scanMap(sx, sy, sz, opts)
     if val > 0 then
       error(string.format('cannot accept since a block is already recorded ' ..
                           '[x = %d, y = %d, z = %d, id = %d, block = %s]',
-                          x, y, z, val, canon(blockRdict[val])))
+                          x, y, z, val, canon.canon(blockRdict[val])))
     end
     rawField[idx] = 0
     onScan()
@@ -293,7 +261,7 @@ local function scanMap(sx, sy, sz, opts)
     if oval ~= -1 then
       error(string.format('already a different discovered block on the same place ' ..
                           '[nx = %d, ny = %d, oid = %d, nid = %d, oblock = %s, nblock = %s]',
-                          nx, ny, oval, nval, canon(blockRdict[oval]), canon(blockRdict[nval])))
+                          nx, ny, oval, nval, canon.canon(blockRdict[oval]), canon.canon(blockRdict[nval])))
     end
     rawField[idx] = nval
     onScan()
@@ -433,7 +401,7 @@ local function scanMap(sx, sy, sz, opts)
   if progressFreq >= 0 then
     local e = elapsed()
     print(string.format('blocks = %d/%d (%.2f%%), time = %s (%s)',
-                        scanned, maxTotal, scanned/maxTotal*100, niceTime(e), speedStr(e)))
+                        scanned, maxTotal, scanned/maxTotal*100, times.fmtDuration(e), speedStr(e)))
   end
 
   -- mold the final result
