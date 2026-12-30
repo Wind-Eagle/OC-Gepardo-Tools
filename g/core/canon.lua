@@ -12,7 +12,7 @@ function canon.canon(v)
   end)
   local cs = {}
   for _, k in ipairs(ks) do
-    cs[#cs+1] = canon(k) .. "=" .. canon(v[k])
+    cs[#cs+1] = canon.canon(k) .. "=" .. canon.canon(v[k])
   end
   return "{" .. table.concat(cs, ",") .. "}"
 end
