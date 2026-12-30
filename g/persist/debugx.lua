@@ -2,7 +2,7 @@ local debugx = {}
 
 function debugx.minifyTraceback(tb)
   checkArg(1, tb, 'string')
-  tb = tb:match("^(.-\n.-\n.-)\r?\n") or tb
+  tb = tb:match("^(.-\n.-\n.-\n.-\n.-)\r?\n") or tb
   return tb
 end
 
