@@ -55,7 +55,9 @@ function textures.Map:get(name, props)
   checkArg(2, props, 'table')
 
   local k = canon.canon({name = name, props = props})
-  return self.map[k][2]
+  local val = self.map[k]
+  if val == nil then return nil end
+  return val[2]
 end
 
 function textures.Map:put(name, props, tx)

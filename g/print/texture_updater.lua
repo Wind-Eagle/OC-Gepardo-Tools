@@ -6,7 +6,7 @@ run.main(function(...)
   local string = require('string')
   local serialization = require('serialization')
   local ioutils = require('g.core.ioutils')
-  local Field = require('g.print.lib.Field')
+  local Field = require('g.print.lib.field')
   local textures = require('g.print.lib.textures')
 
   local _, options = shell.parse(...)
@@ -35,7 +35,7 @@ run.main(function(...)
         return
       end
     end
-    txMap = {}
+    txMap = textures.Map:new()
   else
     txMap = textures.Map:decode(ioutils.read(options.textures))
     local ok, err = filesystem.copy(options.textures, options.textures .. '.bak')
@@ -51,6 +51,7 @@ run.main(function(...)
     if txMap:get(name, props) == nil then
       if not hinted then
         print('hint: use <name>@<tint> form to specify tint, e.g. "minecraft:blocks/stone@123ABC"')
+        hinted = true
       end
       print(string.format('texture for block "%s"%s?', name, serialization.serialize(props)))
       local tx = io.read()
