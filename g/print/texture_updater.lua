@@ -37,7 +37,11 @@ run.main(function(...)
     end
     txMap = textures.Map:new()
   else
-    txMap = textures.Map:decode(ioutils.read(options.textures))
+    local data, err = ioutils.read(options.textures)
+    if err ~= nil then
+      error(string.format('could not read texture map file "%s": %s', options.textures, err))
+    end
+    txMap = textures.Map.decode(data)
     local ok, err = filesystem.copy(options.textures, options.textures .. '.bak')
     if not ok then
       error(string.format('could not back up texture map file into "%s.bak": %s', options.textures, err))
