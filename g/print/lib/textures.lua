@@ -1,7 +1,6 @@
 local textures = {}
 
 local string = require('string')
-local strs = require('g.core.strs')
 
 function textures.parse(s)
   checkArg(1, s, 'string')
