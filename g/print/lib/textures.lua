@@ -91,7 +91,7 @@ function textures.Map.decode(s)
   local data = serialization.unserialize(s)
   for _, v in ipairs(data) do
     local b = {name = v.b.name, props = v.b.props}
-    res.map[b] = {b, cloneTx(v.t)}
+    res.map[canon.canon(b)] = {b, cloneTx(v.t)}
   end
   return res
 end
