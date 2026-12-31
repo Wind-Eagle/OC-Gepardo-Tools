@@ -98,20 +98,20 @@ function Field:encode()
   local data = {}
   if b == 1 then
     for i = 1, self.sx*self.sy*self.sz do
-      local v = self.f[i]
+      local v = self.field[i]
       if v == -1 then v = 0xfe end
       data[#data+1] = v
     end
   elseif b == 2 then
     for i = 1, self.sx*self.sy*self.sz do
-      local v = self.f[i]
+      local v = self.field[i]
       if v == -1 then v = 0xfffe end
       data[#data+1] = v % 0x100
       data[#data+1] = v // 0x100
     end
   elseif b == 4 then
     for i = 1, self.sx*self.sy*self.sz do
-      local v = self.f[i]
+      local v = self.field[i]
       if v == -1 then v = 0xfffffffe end
       data[#data+1] = v % 0x100
       data[#data+1] = (v // 0x100) % 0x100
