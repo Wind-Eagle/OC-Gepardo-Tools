@@ -22,6 +22,6 @@ run.main(function(...)
 
   local sx, sy, sz = tonumber(args[1]), tonumber(args[2]), tonumber(args[3])
   local res = scanner.scanMap(sx, sy, sz)
-  local err = ioutils.write(options.out, res:encode())
+  local err = ioutils.write(options.out, res:encode(), 'wb')
   if err ~= nil then error('error writing to "' .. options.out .. '": ' .. err) end
 end, ...)

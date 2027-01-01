@@ -48,7 +48,7 @@ run.main(function(...)
     end
   end
 
-  local blocks = Field.decode(ioutils.read(options.model)).blockNames
+  local blocks = Field.decode(ioutils.read(options.model, 'rb')).blockNames
   local hinted = false
   for _, b in ipairs(blocks) do
     local name, props = b.name, b.props

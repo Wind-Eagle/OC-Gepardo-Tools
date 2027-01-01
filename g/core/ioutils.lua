@@ -3,9 +3,11 @@ local ioutils = {}
 local io = require('io')
 local serialization = require('serialization')
 
-function ioutils.read(fname)
+function ioutils.read(fname, mode)
   checkArg(1, fname, 'string')
-  local f, err = io.open(fname, 'r')
+  checkArg(2, mode, 'string', 'nil')
+  if mode == nil then mode = 'r' end
+  local f, err = io.open(fname, mode)
   if f == nil then return nil, 'open: ' .. err end
   local data
   local ok, err = pcall(function()
@@ -30,10 +32,12 @@ function ioutils.readAndDecode(fname)
   return res, nil
 end
 
-function ioutils.write(fname, data)
+function ioutils.write(fname, data, mode)
   checkArg(1, fname, 'string')
-  checkArg(1, data, 'string')
-  local f, err = io.open(fname, 'w')
+  checkArg(2, data, 'string')
+  checkArg(3, mode, 'string', 'nil')
+  if mode == nil then mode = 'w' end
+  local f, err = io.open(fname, mode)
   if f == nil then return 'open: ' .. err end
   local ok, err = pcall(function()
     f:write(data)
