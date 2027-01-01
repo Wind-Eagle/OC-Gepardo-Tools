@@ -1,6 +1,6 @@
 local orig = require('filesystem')
 
-local filesystem = setmetatable({}, orig)
+local filesystem = setmetatable({}, __index=orig)
 
 local shell = require('shell')
 
