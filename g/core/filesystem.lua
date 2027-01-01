@@ -9,4 +9,10 @@ function filesystem.exists(f)
   return orig.exists(shell.resolve(f))
 end
 
+function filesystem.copy(fromPath, toPath)
+  checkArg(1, fromPath, 'string')
+  checkArg(2, toPath, 'string')
+  return orig.copy(shell.resolve(fromPath), shell.resolve(toPath))
+end
+
 return filesystem
