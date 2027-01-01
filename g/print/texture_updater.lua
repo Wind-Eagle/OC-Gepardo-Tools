@@ -1,10 +1,10 @@
 local run = require('g.core.run')
 
 run.main(function(...)
-  local filesystem = require('filesystem')
   local shell = require('shell')
   local string = require('string')
   local serialization = require('serialization')
+  local filesystem = require('g.core.filesystem')
   local ioutils = require('g.core.ioutils')
   local Field = require('g.print.lib.field')
   local textures = require('g.print.lib.textures')
